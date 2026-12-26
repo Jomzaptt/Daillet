@@ -1,9 +1,11 @@
 import { createContext, useContext } from 'react';
-import { RecordItem } from './db';
+import type { EntryType, RecordItem } from './db';
 
 interface RecordModalContextType {
-  openAdd: (type?: 'expense' | 'income') => void;
+  openAdd: (type?: EntryType, defaultDate?: string) => void;
   openEdit: (record: RecordItem) => void;
+  setActiveDate: (date?: string) => void;
+  lastAddedId: number | null;
 }
 
 const RecordModalContext = createContext<RecordModalContextType | undefined>(undefined);

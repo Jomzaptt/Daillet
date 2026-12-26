@@ -1,58 +1,59 @@
-import { Wallet, Banknote, Utensils, Home, Car, Coffee, Gamepad2, ShoppingBag, Briefcase, Gift, PiggyBank, TrendingUp } from 'lucide-react';
 import type { CategoryBreakdownItem } from '../lib/reportHelpers';
+import { getCategoryColor } from '../lib/categoryColor';
+import { formatMoney } from '../lib/format';
+import type { EntryType } from '../lib/db';
 
-const expenseIcons: Record<string, React.ElementType> = {
-  Wallet, Utensils, Home, Car, Coffee, Gamepad2, ShoppingBag
-};
-
-const incomeIcons: Record<string, React.ElementType> = {
-  Banknote, Briefcase, Gift, PiggyBank, TrendingUp
-};
-
-const chartColors = [
-  'bg-chart-1',
-  'bg-chart-2',
-  'bg-chart-3',
-  'bg-chart-4',
-  'bg-chart-5',
-];
-
-interface CategoryBreakdownProps {
+export default function CategoryBreakdown({
+  items,
+  type,
+  variant = 'stacked',
+}: {
   items: CategoryBreakdownItem[];
-  type: 'expense' | 'income';
-}
+  type: EntryType;
+  variant?: 'stacked' | 'list';
+}) {
+  if (!items.length) return null;
 
-export default function CategoryBreakdown({ items, type }: CategoryBreakdownProps) {
-  if (items.length === 0) return null;
-
-  const icons = type === 'expense' ? expenseIcons : incomeIcons;
-  const amountClass = type === 'expense' ? 'text-destructive' : 'text-income';
-
-  return (
-    <div className="mt-4 space-y-3">
-      {items.map((item, index) => {
-        const Icon = icons[item.icon || ''] || (type === 'income' ? Banknote : Wallet);
-        const barColor = chartColors[index % chartColors.length];
-        return (
-          <div key={item.id} className="group">
-            <div className="flex items-center justify-between text-sm mb-1.5">
-              <div className="flex items-center gap-2">
-                <Icon size={14} className="text-muted-foreground" />
-                <span className="text-foreground/80">{item.name}</span>
-              </div>
-              <div className={`font-medium tabular-nums ${amountClass}`}>
-                ¥{item.amount.toFixed(2)} ({item.percentage}%)
-              </div>
+  if (variant === 'list') {
+    const amountClass = type === 'income' ? 'text-income' : 'text-foreground';
+    return (
+      <div className="mt-4 divide-y divide-border">
+        {items.map((item) => (
+          <div key={item.id} className="flex items-center justify-between py-2.5 text-[14px]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${getCategoryColor(item.id).solid}`} />
+              <span className="truncate text-foreground">{item.name}</span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                style={{ width: `${Math.min(item.percentage, 100)}%` }}
-              />
+            <div className="ml-3 flex flex-shrink-0 items-baseline gap-2 tabular-nums">
+              <span className={`font-medium ${amountClass}`}>¥{formatMoney(item.amount)}</span>
+              <span className="w-11 text-right text-[12px] text-muted-foreground">{item.percentage}%</span>
             </div>
           </div>
-        );
-      })}
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-5">
+      <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-muted">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className={`h-full transition-[width] duration-280 ease-out first:rounded-l-full last:rounded-r-full ${getCategoryColor(item.id).solid}`}
+            style={{ width: `${Math.min(item.percentage, 100)}%` }}
+          />
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
+        {items.map((item) => (
+          <div key={item.id} className="flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${getCategoryColor(item.id).solid}`} />
+            <span className="text-foreground/85">{item.name}</span>
+            <span className="tabular-nums text-muted-foreground">{item.percentage}%</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

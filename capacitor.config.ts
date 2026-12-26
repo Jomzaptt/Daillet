@@ -9,13 +9,13 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 2000,
-      backgroundColor: '#ffffff',
+      launchShowDuration: 1500,
+      backgroundColor: '#fafafa',
       showSpinner: false,
     },
     StatusBar: {
-      style: 'dark',
-      backgroundColor: '#ffffff',
+      style: 'LIGHT',
+      backgroundColor: '#fafafa',
     },
   },
 };

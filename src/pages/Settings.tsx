@@ -1,170 +1,76 @@
 import { useRef, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, Upload, Globe, Moon, Sun, Layers } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { db, decrypt, encrypt } from '../lib/db';
+import { format } from 'date-fns';
+import { exportBackupData, importBackupData } from '../lib/db';
+import { useToast } from '../lib/toastContext';
+import { SegmentedControl } from '../components/Primitives';
 import CategoryManager from '../components/CategoryManager';
 
-function assertRecordType(type: unknown): 'expense' | 'income' {
-  if (type === 'expense' || type === 'income') return type;
-  throw new Error(`Invalid record/category type: ${type}`);
-}
+type ThemeMode = 'light' | 'dark' | 'system';
 
-function validateBackup(data: unknown) {
-  if (typeof data !== 'object' || data === null) {
-    throw new Error('Backup is not an object');
-  }
-  const d = data as Record<string, unknown>;
-  if (!Array.isArray(d.categories)) throw new Error('Missing or invalid categories array');
-  if (!Array.isArray(d.records)) throw new Error('Missing or invalid records array');
+const LANG_OPTIONS = [
+  { value: 'zh', label: '简体中文' },
+  { value: 'en', label: 'English' },
+] as const;
 
-  for (const c of d.categories) {
-    if (!c || typeof c !== 'object') throw new Error('Invalid category entry');
-    assertRecordType(c.type);
-    if (typeof c.name !== 'string') throw new Error('Invalid category name');
-    if (typeof c.isDefault !== 'boolean') throw new Error('Invalid category isDefault');
-    if (typeof c.icon !== 'string') throw new Error('Invalid category icon');
-  }
-
-  for (const r of d.records) {
-    if (!r || typeof r !== 'object') throw new Error('Invalid record entry');
-    assertRecordType(r.type);
-    if (typeof r.amount !== 'string') throw new Error('Invalid record amount');
-    if (typeof r.categoryId !== 'number') throw new Error('Invalid record categoryId');
-    if (typeof r.date !== 'string') throw new Error('Invalid record date');
-    if (typeof r.timestamp !== 'number') throw new Error('Invalid record timestamp');
-    if (r.note !== undefined && typeof r.note !== 'string') throw new Error('Invalid record note');
-    if (r.eventId !== undefined && typeof r.eventId !== 'number') throw new Error('Invalid record eventId');
-    if (r.order !== undefined && typeof r.order !== 'number') throw new Error('Invalid record order');
-  }
-
-  if (d.events !== undefined) {
-    if (!Array.isArray(d.events)) throw new Error('Invalid events array');
-    for (const ev of d.events) {
-      if (!ev || typeof ev !== 'object') throw new Error('Invalid event entry');
-      if (typeof ev.name !== 'string') throw new Error('Invalid event name');
-      if (typeof ev.startDate !== 'string') throw new Error('Invalid event startDate');
-      if (typeof ev.endDate !== 'string') throw new Error('Invalid event endDate');
-    }
-  }
-}
-
-function assignImportOrders(records: any[]): any[] {
-  const groups = new Map<string, any[]>();
-  for (const r of records) {
-    const key = `${r.type}:${r.date}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(r);
-  }
-
-  for (const group of groups.values()) {
-    group.forEach((r, index) => {
-      if (r.order === undefined) {
-        r.order = (index + 1) * 1000;
-      }
-    });
-  }
-  return records;
-}
-
-export default function Settings({ theme, setTheme }: { theme: string, setTheme: (t: string) => void }) {
+export default function Settings({
+  theme,
+  setTheme,
+}: {
+  theme: ThemeMode;
+  setTheme: (t: ThemeMode) => void;
+}) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = async () => {
-    const [rawCategories, rawRecords, rawEvents] = await Promise.all([
-      db.categories.toArray(),
-      db.records.toArray(),
-      db.events.toArray(),
-    ]);
+    try {
+      const jsonStr = JSON.stringify(await exportBackupData(), null, 2);
+      const fileName = `daillet-backup-${format(new Date(), 'yyyy-MM-dd')}.json`;
 
-    const categories = rawCategories.map(c => ({ ...c, name: decrypt(c.name) }));
-    const records = rawRecords.map(r => ({
-      ...r,
-      amount: decrypt(r.amount),
-      note: decrypt(r.note),
-    }));
-    const events = rawEvents.map(e => ({ ...e, name: decrypt(e.name) }));
+      if (Capacitor.isNativePlatform()) {
+        await Filesystem.writeFile({
+          path: fileName,
+          data: jsonStr,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache });
+        await Share.share({ title: 'Daillet', dialogTitle: t('export'), files: [uri] });
+        return;
+      }
 
-    const data = { categories, records, events };
-    const jsonStr = JSON.stringify(data, null, 2);
-
-    if (Capacitor.isNativePlatform()) {
-      const fileName = `daillet-backup-${new Date().toISOString().split('T')[0]}.json`;
-      await Filesystem.writeFile({
-        path: fileName,
-        data: jsonStr,
-        directory: Directory.Cache,
-      });
-      const fileUri = await Filesystem.getUri({
-        path: fileName,
-        directory: Directory.Cache,
-      });
-      await Share.share({
-        title: 'Daillet',
-        dialogTitle: t('export'),
-        files: [fileUri.uri],
-      });
-    } else {
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(new Blob([jsonStr], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `daillet-backup-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
+      a.download = fileName;
       a.click();
-      document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.show(t('export_success'), 'success');
+    } catch (err) {
+      console.error('Export failed:', err);
+      toast.show(t('export_failed'), 'error');
     }
   };
 
-  const handleImport = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImport = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
-        const data = JSON.parse(event.target?.result as string);
-        validateBackup(data);
-
-        const recordsWithOrder = assignImportOrders([...data.records]);
-        const encryptedCategories = data.categories.map((c: any) => {
-          const { id: _id, ...rest } = c;
-          return { ...rest, name: encrypt(c.name) };
-        });
-        const encryptedRecords = recordsWithOrder.map((r: any) => {
-          const { id: _id, ...rest } = r;
-          return {
-            ...rest,
-            amount: encrypt(r.amount),
-            note: encrypt(r.note),
-            order: r.order
-          };
-        });
-        const encryptedEvents = data.events
-          ? data.events.map((ev: any) => {
-              const { id: _id, ...rest } = ev;
-              return { ...rest, name: encrypt(ev.name) };
-            })
-          : [];
-
-        await db.transaction('rw', db.categories, db.records, db.events, async () => {
-          await db.categories.clear();
-          await db.records.clear();
-          await db.events.clear();
-
-          await db.categories.bulkAdd(encryptedCategories);
-          await db.records.bulkAdd(encryptedRecords);
-          if (encryptedEvents.length > 0) await db.events.bulkAdd(encryptedEvents);
-        });
-        alert(t('backup_success'));
-        window.location.reload();
+        await importBackupData(JSON.parse(event.target?.result as string));
+        toast.show(t('backup_success'), 'success');
       } catch (err) {
         console.error('Import failed:', err);
-        alert(t('backup_invalid'));
+        toast.show(t('backup_invalid'), 'error');
       }
     };
     reader.readAsText(file);
@@ -172,81 +78,63 @@ export default function Settings({ theme, setTheme }: { theme: string, setTheme:
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold tracking-tight">{t('settings')}</h1>
+      <h1 className="text-[20px] font-medium text-foreground">{t('settings')}</h1>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border bg-card p-6 shadow-sm transition-all duration-200 hover:shadow-md">
-          <h3 className="mb-5 text-lg font-semibold flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-              <Globe size={16} className="text-primary" />
-            </div>
-            {t('appearance_language')}
-          </h3>
+      <div className="space-y-4">
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="mb-4 text-[13px] font-medium text-muted-foreground">{t('appearance_language')}</h2>
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm">{t('language')}</span>
-              <select
-                value={i18n.language}
-                onChange={(e) => i18n.changeLanguage(e.target.value)}
-                className="rounded-lg border bg-transparent px-3 py-1.5 text-sm transition-colors focus:border-primary focus:outline-none"
-              >
-                <option value="zh">简体中文</option>
-                <option value="en">English</option>
-              </select>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-[14px] text-foreground">{t('theme')}</span>
+              <SegmentedControl
+                value={theme}
+                onChange={setTheme}
+                itemClassName="flex-1 px-3 py-1.5 text-[13px] sm:flex-none"
+                options={[
+                  { value: 'light', label: t('theme_light') },
+                  { value: 'dark', label: t('theme_dark') },
+                  { value: 'system', label: t('theme_system') },
+                ]}
+              />
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="text-sm">{t('dark_mode')}</span>
-              <button
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                className="rounded-lg p-2 transition-all duration-200 hover:bg-muted hover:scale-110"
-              >
-                {theme === 'dark' ? <Moon size={20} /> : <Sun size={20} />}
-              </button>
+            <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-[14px] text-foreground">{t('language')}</span>
+              <SegmentedControl
+                value={i18n.language}
+                onChange={(lng) => i18n.changeLanguage(lng)}
+                itemClassName="flex-1 px-3 py-1.5 text-[13px] sm:flex-none"
+                options={LANG_OPTIONS}
+              />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-xl border bg-card p-6 shadow-sm transition-all duration-200 hover:shadow-md">
-          <h3 className="mb-5 text-lg font-semibold flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/20">
-              <Download size={16} className="text-accent-foreground" />
-            </div>
-            {t('data_management')}
-          </h3>
-          <div className="space-y-3">
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="mb-4 text-[13px] font-medium text-muted-foreground">{t('data_management')}</h2>
+          <div className="grid grid-cols-2 gap-3">
             <button
               onClick={handleExport}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:bg-muted hover:border-primary/30"
+              className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-[14px] font-medium text-foreground transition-all duration-120 hover:bg-muted active:scale-[0.98]"
             >
-              <Download size={16} /> {t('export')}
+              <Download size={16} strokeWidth={1.5} />
+              {t('export')}
             </button>
-
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:bg-muted hover:border-primary/30"
+              className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-[14px] font-medium text-foreground transition-all duration-120 hover:bg-muted active:scale-[0.98]"
             >
-              <Upload size={16} /> {t('restore')}
+              <Upload size={16} strokeWidth={1.5} />
+              {t('restore')}
             </button>
-            <input
-              type="file"
-              accept=".json"
-              ref={fileInputRef}
-              onChange={handleImport}
-              className="hidden"
-            />
+            <input type="file" accept=".json" ref={fileInputRef} onChange={handleImport} className="hidden" />
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-xl border bg-card p-6 shadow-sm md:col-span-2">
-          <h3 className="mb-5 text-lg font-semibold flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-chart-3/15">
-              <Layers size={16} className="text-chart-3" />
-            </div>
-            {t('manage_categories')}
-          </h3>
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="mb-4 text-[13px] font-medium text-muted-foreground">{t('manage_categories')}</h2>
           <CategoryManager />
-        </div>
+        </section>
       </div>
     </div>
   );

@@ -1,76 +1,58 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Wallet, Banknote, Utensils, Home, Car, Coffee, Gamepad2, ShoppingBag, Briefcase, Gift, PiggyBank, TrendingUp } from 'lucide-react';
-import { db, encrypt, decrypt, EventItem, RecordItem, getNextOrder } from '../lib/db';
-import { useModalRegistry } from '../lib/modalContext.tsx';
 import { format } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  db,
+  encrypt,
+  decrypt,
+  getNextOrder,
+  type EntryType,
+  type EventItem,
+  type RecordItem,
+} from '../lib/db';
+import { getCategoryColor, getCategoryIcon } from '../lib/categoryColor';
+import { useClosable } from '../lib/useClosable';
+import { ModalShell, SegmentedControl } from './Primitives';
 
-const expenseIcons: Record<string, React.ElementType> = {
-  Wallet, Utensils, Home, Car, Coffee, Gamepad2, ShoppingBag
-};
-
-const incomeIcons: Record<string, React.ElementType> = {
-  Banknote, Briefcase, Gift, PiggyBank, TrendingUp
-};
-
-const categoryColors = [
-  { bg: 'bg-chart-1/15', text: 'text-chart-1', activeBg: 'bg-chart-1', activeText: 'text-white' },
-  { bg: 'bg-chart-2/15', text: 'text-chart-2', activeBg: 'bg-chart-2', activeText: 'text-white' },
-  { bg: 'bg-chart-3/15', text: 'text-chart-3', activeBg: 'bg-chart-3', activeText: 'text-white' },
-  { bg: 'bg-chart-4/15', text: 'text-chart-4', activeBg: 'bg-chart-4', activeText: 'text-white' },
-  { bg: 'bg-chart-5/15', text: 'text-chart-5', activeBg: 'bg-chart-5', activeText: 'text-white' },
-];
+const INPUT_CLASS =
+  'w-full rounded-xl border border-input bg-transparent px-3.5 py-2.5 text-[14px] transition-colors duration-120 focus:border-primary focus:outline-none';
 
 export default function AddRecordModal({
   onClose,
+  onSaved,
   defaultType = 'expense',
+  defaultDate,
   defaultEventId,
   dateRange,
-  record
+  record,
 }: {
-  onClose: () => void,
-  defaultType?: 'expense' | 'income',
-  defaultEventId?: number,
-  dateRange?: { start: string, end: string },
-  record?: RecordItem
+  onClose: () => void;
+  onSaved?: (id?: number) => void;
+  defaultType?: EntryType;
+  defaultDate?: string;
+  defaultEventId?: number;
+  dateRange?: { start: string; end: string };
+  record?: RecordItem;
 }) {
   const { t } = useTranslation();
-  const [type, setType] = useState<'expense' | 'income'>(record?.type || defaultType);
-  const [amount, setAmount] = useState(record ? decrypt(record.amount) : '');
+  const { closing, triggerClose } = useClosable(onClose, 180);
+  const [type, setType] = useState<EntryType>(record?.type || defaultType);
+  const [amount, setAmount] = useState(() => (record ? decrypt(record.amount) : ''));
   const [categoryId, setCategoryId] = useState<number | null>(record?.categoryId ?? null);
-  const [date, setDate] = useState(record?.date || format(new Date(), 'yyyy-MM-dd'));
-  const [note, setNote] = useState(record ? decrypt(record.note) : '');
+  const [date, setDate] = useState(() => record?.date || defaultDate || format(new Date(), 'yyyy-MM-dd'));
+  const [note, setNote] = useState(() => (record ? decrypt(record.note) : ''));
   const [matchingEvents, setMatchingEvents] = useState<EventItem[]>([]);
   const [autoEventId, setAutoEventId] = useState<number | null>(record?.eventId ?? null);
-  const [categoryType, setCategoryType] = useState<'expense' | 'income'>(record?.type || defaultType);
 
-  const { register, unregister } = useModalRegistry();
-  useEffect(() => {
-    register(onClose);
-    return () => unregister(onClose);
-  }, [onClose, register, unregister]);
-
-  const categories = useLiveQuery(
-    () => db.categories.where('type').equals(type).toArray(),
-    [type]
-  );
+  const categories = useLiveQuery(() => db.categories.where('type').equals(type).toArray(), [type]);
 
   useEffect(() => {
-    if (type !== categoryType) {
-      setCategoryId(null);
-      setCategoryType(type);
-    }
-  }, [type, categoryType]);
-
-  useEffect(() => {
-    if (categories && categories.length > 0 && !categoryId) {
-      setCategoryId(categories[0].id!);
-    }
+    if (categories?.length && categoryId === null) setCategoryId(categories[0].id!);
   }, [categories, categoryId]);
 
   const initializedRef = useRef(false);
-
+  const userUncheckedRef = useRef(Boolean(record && record.eventId === undefined));
   const recordEventId = record?.eventId;
   const isEditMode = Boolean(record);
 
@@ -81,189 +63,192 @@ export default function AddRecordModal({
       initializedRef.current = true;
       return;
     }
-    db.events.toArray().then(events => {
-      const matches = events.filter(e => e.startDate <= date && e.endDate >= date);
-      const currentEvent = recordEventId ? events.find(e => e.id === recordEventId) : undefined;
-      const displayEvents = currentEvent && !matches.some(e => e.id === currentEvent.id)
-        ? [currentEvent, ...matches]
-        : matches;
-      setMatchingEvents(displayEvents);
+
+    let active = true;
+    db.events.toArray().then((events) => {
+      if (!active) return;
+      const matches = events.filter((e) => e.startDate <= date && e.endDate >= date);
+      const current = recordEventId ? events.find((e) => e.id === recordEventId) : undefined;
+      const list =
+        current && !initializedRef.current && (current.startDate > date || current.endDate < date)
+          ? [current, ...matches]
+          : matches;
+      setMatchingEvents(list);
 
       if (!initializedRef.current) {
         initializedRef.current = true;
-        if (!isEditMode) {
-          setAutoEventId(displayEvents[0]?.id ?? null);
-        }
+        if (!isEditMode) setAutoEventId(list[0]?.id ?? null);
         return;
       }
 
-      setAutoEventId(prev => {
-        const stillAvailable = displayEvents.some(e => e.id === prev);
-        if (!stillAvailable && displayEvents.length > 0) {
-          return displayEvents[0].id!;
-        }
-        return prev;
-      });
+      setAutoEventId((prev) =>
+        prev !== null
+          ? list.some((e) => e.id === prev)
+            ? prev
+            : (list[0]?.id ?? null)
+          : userUncheckedRef.current
+            ? null
+            : (list[0]?.id ?? null)
+      );
     });
+
+    return () => {
+      active = false;
+    };
   }, [date, defaultEventId, recordEventId, isEditMode]);
 
-  const handleSave = async () => {
-    if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0 || !categoryId) return;
+  const numericAmount = Number(amount);
+  const canSave = Boolean(
+    date && categoryId && amount.trim() && Number.isFinite(numericAmount) && numericAmount > 0
+  );
 
+  const handleSave = async () => {
+    if (!canSave || !categoryId) return;
     try {
       const payload = {
         type,
-        amount: encrypt(amount),
+        amount: encrypt(amount.trim()),
         categoryId,
         date,
         note: encrypt(note),
-        eventId: defaultEventId || autoEventId || undefined
+        eventId: defaultEventId || autoEventId || undefined,
       };
-
       if (record?.id) {
-        const orderChanged = record.type !== type || record.date !== date;
-        const order = orderChanged ? await getNextOrder(type, date) : record.order;
-        await db.records.update(record.id, {
-          ...payload,
-          order
-        });
+        const order =
+          record.type !== type || record.date !== date ? await getNextOrder(type, date) : record.order;
+        await db.records.update(record.id, { ...payload, order });
+        onSaved?.(undefined);
       } else {
-        const order = await getNextOrder(type, date);
-        await db.records.add({
+        const newId = await db.records.add({
           ...payload,
           timestamp: Date.now(),
-          order
+          order: await getNextOrder(type, date),
         });
+        onSaved?.(Number(newId));
       }
-
-      onClose();
+      triggerClose();
     } catch (err) {
       console.error('Failed to save record:', err);
     }
   };
 
-  const icons = type === 'expense' ? expenseIcons : incomeIcons;
-
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center animate-in fade-in duration-200">
-      <div className="w-full max-w-md rounded-t-2xl bg-background p-6 shadow-xl sm:rounded-2xl animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold">{record ? t('edit_record') : t('add_record')}</h2>
-          <button onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-muted">
-            <X size={20} />
-          </button>
+    <ModalShell
+      closing={closing}
+      onClose={triggerClose}
+      title={record ? t('edit_record') : t('add_record')}
+      closeLabel={t('close')}
+    >
+      <div className="mb-5">
+        <SegmentedControl
+          value={type}
+          onChange={(next) => {
+            if (next !== type) {
+              setType(next);
+              setCategoryId(null);
+            }
+          }}
+          itemClassName="flex-1 py-2 text-[14px]"
+          options={[
+            { value: 'expense', label: t('expenses') },
+            { value: 'income', label: t('income') },
+          ]}
+        />
+      </div>
+
+      <div className="space-y-5">
+        <div className="flex items-baseline justify-center border-b border-border py-4 transition-colors duration-120 focus-within:border-primary">
+          <span className="mr-1.5 text-[22px] text-muted-foreground">¥</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-label={t('amount')}
+            style={{ width: `${Math.max(4.5, (amount.length || 4) + 0.8)}ch` }}
+            className="max-w-full bg-transparent text-center text-[40px] font-medium leading-none tracking-[-0.03em] tabular-nums placeholder:text-muted-foreground/35 focus:outline-none"
+            placeholder="0.00"
+            autoFocus
+          />
         </div>
 
-        <div className="mb-6 flex rounded-lg bg-muted p-1">
-          <button
-            className={`flex-1 rounded-md py-2 text-sm font-medium transition-all ${
-              type === 'expense' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
-            onClick={() => { setType('expense'); setCategoryId(null); }}
-          >
-            {t('expenses')}
-          </button>
-          <button
-            className={`flex-1 rounded-md py-2 text-sm font-medium transition-all ${
-              type === 'income' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
-            onClick={() => { setType('income'); setCategoryId(null); }}
-          >
-            {t('income')}
-          </button>
+        <div>
+          <label className="mb-2 block text-[12px] text-muted-foreground">{t('category')}</label>
+          <div className="grid grid-cols-4 gap-2">
+            {categories?.map((cat) => {
+              const Icon = getCategoryIcon(cat.icon, type);
+              const color = getCategoryColor(cat.id);
+              const selected = categoryId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setCategoryId(cat.id!)}
+                  className={`flex flex-col items-center justify-center rounded-xl p-2.5 transition-all duration-120 active:scale-[0.97] ${
+                    selected ? `${color.solid} ${color.onSolid}` : `${color.soft} ${color.text} hover:opacity-85`
+                  }`}
+                >
+                  <Icon size={20} strokeWidth={1.5} className="mb-1" />
+                  <span className="max-w-full truncate text-[12px] leading-tight">{decrypt(cat.name)}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-muted-foreground">{t('amount')}</label>
+            <label className="mb-1.5 block text-[12px] text-muted-foreground">{t('date')}</label>
             <input
-              type="number"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-lg border bg-transparent px-3 py-2.5 text-xl font-semibold tabular-nums focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              placeholder="0.00"
-              autoFocus
+              type="date"
+              value={date}
+              min={dateRange?.start}
+              max={dateRange?.end}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              className={INPUT_CLASS}
             />
           </div>
-
           <div>
-            <label className="mb-2 block text-sm font-medium text-muted-foreground">{t('category')}</label>
-            <div className="grid grid-cols-4 gap-2">
-              {categories?.map((cat, index) => {
-                const Icon = icons[cat.icon] || Wallet;
-                const isSelected = categoryId === cat.id;
-                const color = categoryColors[index % categoryColors.length];
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => setCategoryId(cat.id!)}
-                    className={`flex flex-col items-center justify-center rounded-lg p-2 transition-all duration-200 ${
-                      isSelected
-                        ? `${color.activeBg} ${color.activeText} shadow-sm scale-105`
-                        : `${color.bg} ${color.text} hover:scale-105`
-                    }`}
-                  >
-                    <Icon size={22} className="mb-1" />
-                    <span className="text-xs leading-tight">{decrypt(cat.name)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-muted-foreground">{t('date')}</label>
-              <input
-                type="date"
-                value={date}
-                min={dateRange?.start}
-                max={dateRange?.end}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-muted-foreground">{t('note')}</label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                placeholder={t('note')}
-              />
-            </div>
-          </div>
-
-          {!defaultEventId && matchingEvents.length > 0 && (
-            <div className="rounded-lg bg-muted/50 border p-3 space-y-2">
-              <p className="text-sm font-medium">{t('auto_assign_event')}</p>
-              {matchingEvents.map(event => (
-                <label key={event.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoEventId === event.id}
-                    onChange={(e) => setAutoEventId(e.target.checked ? event.id! : null)}
-                    className="h-4 w-4 rounded border-primary accent-primary"
-                  />
-                  {decrypt(event.name)}
-                </label>
-              ))}
-            </div>
-          )}
-
-          <div className="pt-2">
-            <button
-              onClick={handleSave}
-              disabled={!amount || !categoryId}
-              className="w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md disabled:opacity-50 disabled:hover:shadow-sm"
-            >
-              {t('save')}
-            </button>
+            <label className="mb-1.5 block text-[12px] text-muted-foreground">{t('note')}</label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className={INPUT_CLASS}
+              placeholder={t('note')}
+            />
           </div>
         </div>
+
+        {!defaultEventId && matchingEvents.length > 0 && (
+          <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3">
+            <p className="text-[12px] font-medium text-muted-foreground">{t('auto_assign_event')}</p>
+            {matchingEvents.map((event) => (
+              <label key={event.id} className="flex cursor-pointer items-center gap-2 text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={autoEventId === event.id}
+                  onChange={(e) => {
+                    userUncheckedRef.current = !e.target.checked;
+                    setAutoEventId(e.target.checked ? event.id! : null);
+                  }}
+                  className="h-4 w-4 rounded border-primary accent-primary"
+                />
+                {decrypt(event.name)}
+              </label>
+            ))}
+          </div>
+        )}
+
+        <button
+          onClick={handleSave}
+          disabled={!canSave}
+          className="w-full rounded-xl bg-primary py-3 text-[15px] font-medium text-primary-foreground transition-all duration-120 hover:bg-primary/90 active:scale-[0.98] disabled:opacity-40"
+        >
+          {t('save')}
+        </button>
       </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -15,7 +15,7 @@
     --secondary: 240 5% 96%;
     --secondary-foreground: 240 6% 20%;
     --muted: 240 5% 95%;
-    --muted-foreground: 240 4% 50%;
+    --muted-foreground: 240 4% 48%;
     --accent: 42 95% 60%;
     --accent-foreground: 32 90% 20%;
     --destructive: 0 72% 55%;
@@ -23,17 +23,19 @@
     --border: 240 6% 90%;
     --input: 240 6% 90%;
     --ring: 243 75% 59%;
-    --radius: 0.625rem;
+    --radius: 0.75rem;
 
-    /* New tokens */
     --income: 152 60% 42%;
     --income-foreground: 0 0% 100%;
     --sidebar: 240 6% 97%;
-    --chart-1: 243 75% 59%;
-    --chart-2: 42 95% 60%;
-    --chart-3: 152 60% 42%;
-    --chart-4: 340 70% 60%;
+    --chart-1: 243 70% 62%;
+    --chart-2: 36 88% 55%;
+    --chart-3: 152 50% 42%;
+    --chart-4: 340 68% 60%;
     --chart-5: 200 70% 50%;
+    --chart-6: 268 52% 62%;
+    --chart-7: 18 80% 58%;
+    --chart-8: 175 45% 42%;
   }
 
   .dark {
@@ -41,7 +43,7 @@
     --foreground: 0 0% 95%;
     --card: 240 10% 9%;
     --card-foreground: 0 0% 95%;
-    --popover: 240 10% 9%;
+    --popover: 240 10% 11%;
     --popover-foreground: 0 0% 95%;
     --primary: 243 70% 72%;
     --primary-foreground: 240 10% 6%;
@@ -51,20 +53,23 @@
     --muted-foreground: 240 5% 60%;
     --accent: 42 70% 55%;
     --accent-foreground: 240 10% 6%;
-    --destructive: 0 62% 45%;
+    --destructive: 0 62% 52%;
     --destructive-foreground: 0 0% 100%;
     --border: 240 6% 18%;
-    --input: 240 6% 18%;
+    --input: 240 6% 20%;
     --ring: 243 70% 72%;
 
     --income: 152 55% 50%;
     --income-foreground: 0 0% 100%;
     --sidebar: 240 10% 7%;
-    --chart-1: 243 70% 72%;
-    --chart-2: 42 70% 55%;
-    --chart-3: 152 55% 50%;
-    --chart-4: 340 60% 65%;
-    --chart-5: 200 60% 55%;
+    --chart-1: 243 62% 70%;
+    --chart-2: 36 80% 63%;
+    --chart-3: 152 42% 50%;
+    --chart-4: 340 60% 68%;
+    --chart-5: 200 62% 58%;
+    --chart-6: 268 44% 70%;
+    --chart-7: 18 72% 66%;
+    --chart-8: 175 37% 50%;
   }
 }
 
@@ -72,39 +77,48 @@
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
 
-  /* Smooth scroll */
   html {
     scroll-behavior: smooth;
   }
 
-  /* Selection color */
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter Variable', 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   ::selection {
     background: hsl(var(--primary) / 0.15);
     color: hsl(var(--foreground));
   }
 
-  /* Focus ring */
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
     border-radius: var(--radius);
   }
 
-  /* Tabular numbers for amounts */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
 }
 
-@supports (padding: env(safe-area-inset-bottom)) {
-  body {
-    padding-bottom: env(safe-area-inset-bottom);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
   }
 }

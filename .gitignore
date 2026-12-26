@@ -1,6 +1,8 @@
 node_modules
 dist
+releases/
 android/.idea/
+.claude/
 *.keystore
 *.jks
 local.properties
@@ -9,5 +11,4 @@ local.properties
 *.msi
 *.exe
 *.tsbuildinfo
-.claude/settings.local.json
 .DS_Store

@@ -1,41 +1,36 @@
 import { useTranslation } from 'react-i18next';
-import { useEffect } from 'react';
-import { useModalRegistry } from '../lib/modalContext.tsx';
+import { useClosable } from '../lib/useClosable';
+import { ModalShell } from './Primitives';
 
-interface ConfirmModalProps {
+export default function ConfirmModal({
+  message,
+  onConfirm,
+  onCancel,
+}: {
   message: string;
   onConfirm: () => void;
   onCancel: () => void;
-}
-
-export default function ConfirmModal({ message, onConfirm, onCancel }: ConfirmModalProps) {
+}) {
   const { t } = useTranslation();
-  const { register, unregister } = useModalRegistry();
-
-  useEffect(() => {
-    register(onCancel);
-    return () => unregister(onCancel);
-  }, [onCancel, register, unregister]);
+  const { closing, triggerClose } = useClosable(onCancel, 160);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-sm rounded-2xl bg-background p-6 shadow-xl animate-in zoom-in-95 duration-200">
-        <p className="text-sm text-foreground mb-6">{message}</p>
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onCancel}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
-          >
-            {t('cancel')}
-          </button>
-          <button
-            onClick={onConfirm}
-            className="rounded-lg bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive/90"
-          >
-            {t('delete')}
-          </button>
-        </div>
+    <ModalShell closing={closing} onClose={triggerClose} variant="dialog">
+      <p className="mb-6 text-[15px] leading-relaxed text-foreground">{message}</p>
+      <div className="flex justify-end gap-2">
+        <button
+          onClick={triggerClose}
+          className="rounded-xl px-4 py-2 text-[14px] font-medium text-muted-foreground transition-all duration-120 hover:bg-muted active:scale-[0.98]"
+        >
+          {t('cancel')}
+        </button>
+        <button
+          onClick={onConfirm}
+          className="rounded-xl bg-destructive px-4 py-2 text-[14px] font-medium text-destructive-foreground transition-all duration-120 hover:bg-destructive/90 active:scale-[0.98]"
+        >
+          {t('delete')}
+        </button>
       </div>
-    </div>
+    </ModalShell>
   );
 }

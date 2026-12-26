@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect, useMemo } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -7,134 +7,128 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
-  type DragEndEvent
+  type DragEndEvent,
 } from '@dnd-kit/core';
 import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
-  verticalListSortingStrategy
+  verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from 'react-i18next';
-import { Wallet, Banknote, Utensils, Home, Car, Coffee, Gamepad2, ShoppingBag, Briefcase, Gift, PiggyBank, TrendingUp, GripVertical, Pencil, Trash2 } from 'lucide-react';
-import { decrypt, reorderRecords, type RecordItem, type Category } from '../lib/db';
-
-const expenseIcons: Record<string, React.ElementType> = {
-  Wallet, Utensils, Home, Car, Coffee, Gamepad2, ShoppingBag
-};
-
-const incomeIcons: Record<string, React.ElementType> = {
-  Banknote, Briefcase, Gift, PiggyBank, TrendingUp
-};
-
-const iconBgColors = [
-  'bg-chart-1/15 text-chart-1',
-  'bg-chart-2/15 text-chart-2',
-  'bg-chart-3/15 text-chart-3',
-  'bg-chart-4/15 text-chart-4',
-  'bg-chart-5/15 text-chart-5',
-];
-
-interface SortableRecordListProps {
-  records: RecordItem[];
-  categories: Category[];
-  type: 'expense' | 'income';
-  date: string;
-  onEdit: (record: RecordItem) => void;
-  onDelete: (id: number) => void;
-}
+import { GripVertical, Pencil, Trash2 } from 'lucide-react';
+import { decrypt, reorderRecords, type EntryType, type RecordItem, type Category } from '../lib/db';
+import { getCategoryColor, getCategoryIcon } from '../lib/categoryColor';
+import { formatMoney } from '../lib/format';
 
 interface SortableItemProps {
   record: RecordItem;
   category: Category | undefined;
-  type: 'expense' | 'income';
-  colorIndex: number;
+  type: EntryType;
+  highlighted: boolean;
   onEdit: (record: RecordItem) => void;
   onDelete: (id: number) => void;
 }
 
-function SortableItem({ record, category, type, colorIndex, onEdit, onDelete }: SortableItemProps) {
+const SortableItem = memo(function SortableItem({
+  record,
+  category,
+  type,
+  highlighted,
+  onEdit,
+  onDelete,
+}: SortableItemProps) {
   const { t } = useTranslation();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging
-  } = useSortable({ id: record.id! });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: record.id!,
+  });
 
-  const icons = type === 'expense' ? expenseIcons : incomeIcons;
-  const Icon = category?.icon ? (icons[category.icon] || Wallet) : Wallet;
-  const amountClass = type === 'expense' ? 'text-destructive' : 'text-income';
+  const Icon = getCategoryIcon(category?.icon, type);
+  const color = getCategoryColor(record.categoryId);
   const note = decrypt(record.note);
-  const amount = decrypt(record.amount);
-  const iconColor = iconBgColors[colorIndex % iconBgColors.length];
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    zIndex: isDragging ? 50 : 'auto'
-  };
 
   return (
     <div
       ref={setNodeRef}
-      style={style}
-      className={`flex items-center rounded-lg py-1 ${isDragging ? 'bg-muted/80 shadow-lg' : ''}`}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 50 : undefined,
+      }}
+      className={`flex items-center gap-2 py-3 transition-colors duration-120 ${
+        isDragging ? 'relative rounded-xl bg-card px-1 shadow-lg' : ''
+      } ${highlighted ? 'animate-row-flash rounded-xl' : ''}`}
     >
       <button
         {...attributes}
         {...listeners}
-        className="flex h-10 w-10 flex-shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-muted-foreground/50 active:cursor-grabbing"
+        aria-label={t('drag_to_reorder')}
+        className="flex h-9 w-7 flex-shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-xl text-muted-foreground/45 transition-colors duration-120 hover:text-muted-foreground active:cursor-grabbing"
       >
-        <GripVertical size={18} />
+        <GripVertical size={16} strokeWidth={1.5} />
       </button>
-      <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${iconColor}`}>
-        <Icon className="h-5 w-5" />
+
+      <div
+        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full ${color.soft} ${color.text}`}
+      >
+        <Icon size={18} strokeWidth={1.5} />
       </div>
-      <div className="ml-3 min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-sm font-medium leading-none">
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-medium leading-snug text-foreground">
           {category ? decrypt(category.name) : t('unknown')}
         </p>
-        {note && <p className="truncate text-xs text-muted-foreground">{note}</p>}
+        {note && <p className="truncate text-[13px] leading-snug text-muted-foreground">{note}</p>}
       </div>
-      <div className="ml-2 flex flex-shrink-0 items-center gap-0.5">
-        <span className={`mr-1 font-medium tabular-nums ${amountClass}`}>
-          {type === 'expense' ? '-' : '+'}¥{amount}
+
+      <div className="flex flex-shrink-0 items-center gap-0.5">
+        <span
+          className={`mr-1 text-[15px] font-medium tabular-nums ${
+            type === 'income' ? 'text-income' : 'text-foreground'
+          }`}
+        >
+          {type === 'expense' ? '−' : '+'}¥{formatMoney(decrypt(record.amount))}
         </span>
         <button
           onClick={() => onEdit(record)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+          aria-label={t('edit')}
+          className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-all duration-120 hover:bg-muted hover:text-primary active:scale-[0.95]"
         >
-          <Pencil size={16} />
+          <Pencil size={15} strokeWidth={1.5} />
         </button>
         <button
           onClick={() => onDelete(record.id!)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          aria-label={t('delete')}
+          className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-all duration-120 hover:bg-destructive/10 hover:text-destructive active:scale-[0.95]"
         >
-          <Trash2 size={16} />
+          <Trash2 size={15} strokeWidth={1.5} />
         </button>
       </div>
     </div>
   );
-}
+});
 
 export default function SortableRecordList({
   records,
   categories,
   type,
   date,
+  highlightId,
   onEdit,
-  onDelete
-}: SortableRecordListProps) {
+  onDelete,
+}: {
+  records: RecordItem[];
+  categories: Category[];
+  type: EntryType;
+  date: string;
+  highlightId?: number | null;
+  onEdit: (record: RecordItem) => void;
+  onDelete: (id: number) => void;
+}) {
   const [items, setItems] = useState(records);
-
-  useEffect(() => {
-    setItems(records);
-  }, [records]);
+  useEffect(() => setItems(records), [records]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -142,41 +136,43 @@ export default function SortableRecordList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
+  const categoryMap = useMemo(() => {
+    const map = new Map<number, Category>();
+    for (let i = 0; i < categories.length; i++) {
+      const id = categories[i].id;
+      if (id !== undefined) map.set(id, categories[i]);
+    }
+    return map;
+  }, [categories]);
+
+  const itemIds = useMemo(() => items.map((r) => r.id!), [items]);
+
+  const handleDragEnd = async ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-
-    const oldIndex = items.findIndex(r => r.id === Number(active.id));
-    const newIndex = items.findIndex(r => r.id === Number(over.id));
+    const activeId = Number(active.id);
+    const overId = Number(over.id);
+    const oldIndex = items.findIndex((r) => r.id === activeId);
+    const newIndex = items.findIndex((r) => r.id === overId);
     if (oldIndex === -1 || newIndex === -1) return;
-
-    const newItems = arrayMove(items, oldIndex, newIndex);
-    setItems(newItems);
-    await reorderRecords(type, date, Number(active.id), Number(over.id));
+    setItems(arrayMove(items, oldIndex, newIndex));
+    await reorderRecords(type, date, activeId, overId);
   };
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={handleDragEnd}
-    >
-      <SortableContext items={items.map(r => r.id!)} strategy={verticalListSortingStrategy}>
-        <div className="space-y-1">
-          {items.map((record, index) => {
-            const category = categories.find(c => c.id === record.categoryId);
-            return (
-              <SortableItem
-                key={record.id}
-                record={record}
-                category={category}
-                type={type}
-                colorIndex={index}
-                onEdit={onEdit}
-                onDelete={onDelete}
-              />
-            );
-          })}
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+        <div className="divide-y divide-border">
+          {items.map((record) => (
+            <SortableItem
+              key={record.id}
+              record={record}
+              category={categoryMap.get(record.categoryId)}
+              type={type}
+              highlighted={record.id === highlightId}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          ))}
         </div>
       </SortableContext>
     </DndContext>
