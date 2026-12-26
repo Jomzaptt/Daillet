@@ -2,4 +2,12 @@ node_modules
 dist
 android/
 *.keystore
+*.jks
+local.properties
+*.apk
+*.aab
+*.msi
+*.exe
+*.tsbuildinfo
+.claude/settings.local.json
 .DS_Store

@@ -11,6 +11,7 @@ const resources = {
       "reports": "报表",
       "settings": "设置",
       "add_record": "记一笔",
+      "edit_record": "编辑记录",
       "amount": "金额",
       "category": "类别",
       "date": "日期",
@@ -22,6 +23,11 @@ const resources = {
       "today": "今天",
       "total_expense": "总支出",
       "total_income": "总收入",
+      "event_total_expense": "专题总支出",
+      "event_total_income": "专题总收入",
+      "expense_ratio": "支出分类占比",
+      "expense_trend": "支出趋势",
+      "no_data": "暂无数据",
       "light_mode": "浅色模式",
       "dark_mode": "深色模式",
       "language": "语言",
@@ -30,7 +36,42 @@ const resources = {
       "export": "导出数据",
       "add_category": "添加类别",
       "manage_categories": "管理类别",
+      "auto_assign_event": "自动归入专题",
+      "sort_default": "默认（最近创建）",
+      "sort_date_desc": "日期降序",
+      "sort_date_asc": "日期升序",
+      "sort_amount_desc": "金额降序",
+      "sort_amount_asc": "金额升序",
+      "record_details": "记录明细",
       "confirm_delete": "确定要删除这条记录吗？",
+      "confirm_delete_event": "确定要删除此专题吗？相关记录也会被一并删除",
+      "confirm_delete_category": "确定要删除此类别吗？相关的记录将显示为「未知类别」",
+      "income_ratio": "收入分类占比",
+      "income_trend": "收入趋势",
+      "total_report_expense": "总支出",
+      "total_report_income": "总收入",
+      "no_records": "暂无记录",
+      "add_first_record": "点击右下角 + 号添加第一笔",
+      "loading": "加载中...",
+      "unknown": "未知",
+      "new_event": "新建专题",
+      "edit_event": "编辑专题",
+      "event_name": "专题名称",
+      "event_name_placeholder": "例如：欧洲旅行、装修新房",
+      "start_date": "开始日期",
+      "end_date": "结束日期",
+      "no_events": "暂无专题记录",
+      "add_first_event": "点击右上角新建专题",
+      "appearance_language": "外观与语言",
+      "data_management": "数据管理",
+      "backup_success": "数据恢复成功！",
+      "backup_invalid": "无效的备份文件或数据格式错误",
+      "db_init_error_title": "数据库初始化失败",
+      "db_init_error_message": "请尝试清除浏览器数据后刷新页面",
+      "week_report": "周报",
+      "month_report": "月报",
+      "year_report": "年报",
+      "category_name_placeholder": "类别名称"
     }
   },
   en: {
@@ -42,6 +83,7 @@ const resources = {
       "reports": "Reports",
       "settings": "Settings",
       "add_record": "Add Record",
+      "edit_record": "Edit Record",
       "amount": "Amount",
       "category": "Category",
       "date": "Date",
@@ -53,6 +95,11 @@ const resources = {
       "today": "Today",
       "total_expense": "Total Expense",
       "total_income": "Total Income",
+      "event_total_expense": "Event Total Expense",
+      "event_total_income": "Event Total Income",
+      "expense_ratio": "Expense Distribution",
+      "expense_trend": "Expense Trend",
+      "no_data": "No data",
       "light_mode": "Light Mode",
       "dark_mode": "Dark Mode",
       "language": "Language",
@@ -61,20 +108,61 @@ const resources = {
       "export": "Export Data",
       "add_category": "Add Category",
       "manage_categories": "Manage Categories",
+      "auto_assign_event": "Auto-assign to event",
+      "sort_default": "Default (newest first)",
+      "sort_date_desc": "Date descending",
+      "sort_date_asc": "Date ascending",
+      "sort_amount_desc": "Amount descending",
+      "sort_amount_asc": "Amount ascending",
+      "record_details": "Records",
       "confirm_delete": "Are you sure you want to delete this record?",
+      "confirm_delete_event": "Delete this event? Associated records will also be deleted.",
+      "confirm_delete_category": "Delete this category? Associated records will show as \"Unknown\".",
+      "income_ratio": "Income Distribution",
+      "income_trend": "Income Trend",
+      "total_report_expense": "Total Expense",
+      "total_report_income": "Total Income",
+      "no_records": "No records",
+      "add_first_record": "Tap + to add your first record",
+      "loading": "Loading...",
+      "unknown": "Unknown",
+      "new_event": "New Event",
+      "edit_event": "Edit Event",
+      "event_name": "Event Name",
+      "event_name_placeholder": "e.g. Europe trip, Home renovation",
+      "start_date": "Start Date",
+      "end_date": "End Date",
+      "no_events": "No events yet",
+      "add_first_event": "Tap the top-right button to create an event",
+      "appearance_language": "Appearance & Language",
+      "data_management": "Data Management",
+      "backup_success": "Data restored successfully!",
+      "backup_invalid": "Invalid backup file or data format",
+      "db_init_error_title": "Database Initialization Failed",
+      "db_init_error_message": "Please try clearing browser data and refreshing",
+      "week_report": "Weekly",
+      "month_report": "Monthly",
+      "year_report": "Yearly",
+      "category_name_placeholder": "Category name"
     }
   }
 };
+
+const savedLang = typeof window !== 'undefined' ? localStorage.getItem('daillet_lang') : null;
 
 i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: "zh",
+    lng: savedLang || "zh",
     fallbackLng: "zh",
     interpolation: {
       escapeValue: false
     }
   });
+
+i18n.on('languageChanged', (lng) => {
+  localStorage.setItem('daillet_lang', lng);
+});
 
 export default i18n;
