@@ -47,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className={`fixed left-1/2 z-[300] -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium shadow-lg bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 ${TONE_CLASS[toast.tone]} ${toast.leaving ? 'animate-fade-out' : 'animate-toast-in'}`}
+          className={`fixed left-1/2 z-[300] -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium shadow-lg bottom-[calc(4.75rem+var(--sab))] md:bottom-6 ${TONE_CLASS[toast.tone]} ${toast.leaving ? 'animate-fade-out' : 'animate-toast-in'}`}
         >
           {toast.message}
         </div>

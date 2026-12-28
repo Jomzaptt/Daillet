@@ -24,6 +24,10 @@
     --input: 240 6% 90%;
     --ring: 243 75% 59%;
     --radius: 0.75rem;
+    --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+    --sar: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+    --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+    --sal: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
 
     --income: 152 60% 42%;
     --income-foreground: 0 0% 100%;

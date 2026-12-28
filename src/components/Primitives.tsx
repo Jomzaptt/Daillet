@@ -54,7 +54,7 @@ export function ModalShell({
         if (e.target === e.currentTarget) onClose();
       }}
       className={`fixed inset-0 flex justify-center ${
-        isSheet ? 'z-[100] items-end bg-black/35 sm:items-center' : 'z-[200] items-center bg-black/30 px-5'
+        isSheet ? 'z-[100] items-end bg-black/35 sm:items-center' : 'z-[200] items-center bg-black/30 px-7'
       } ${closing ? 'pointer-events-none animate-fade-out' : 'animate-fade-in'}`}
     >
       <div
@@ -63,7 +63,7 @@ export function ModalShell({
         aria-label={title}
         className={
           isSheet
-            ? `max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-xl bg-background px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6 ${
+            ? `max-h-[min(90dvh,calc(100dvh-var(--sat)-1rem))] w-full max-w-md overflow-y-auto rounded-t-xl bg-background px-6 pt-3 pb-[calc(1.25rem+var(--sab))] shadow-xl sm:rounded-xl sm:p-6 ${
                 closing ? 'animate-sheet-out sm:animate-pop-out' : 'animate-sheet-in sm:animate-pop-in'
               }`
             : `w-full max-w-sm rounded-xl bg-background p-6 shadow-xl ${

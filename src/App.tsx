@@ -81,7 +81,7 @@ function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <RecordModalContext.Provider value={{ openAdd, openEdit, setActiveDate, lastAddedId: flashId }}>
-      <div className="flex h-dvh w-full flex-col bg-background md:flex-row">
+      <div className="flex h-dvh w-full flex-col bg-background pt-[var(--sat)] md:flex-row">
         <aside className="hidden w-60 flex-col border-r border-border bg-sidebar md:flex">
           <div className="px-5 pt-6 pb-4">
             <div className="text-[15px] font-medium tracking-tight text-foreground">{t('app_title')}</div>
@@ -118,11 +118,11 @@ function AppLayout({ children }: { children: ReactNode }) {
         <main
           className={`flex-1 overflow-y-auto md:pb-0 ${
             showFab
-              ? 'pb-[calc(9.25rem+env(safe-area-inset-bottom))]'
-              : 'pb-[calc(5rem+env(safe-area-inset-bottom))]'
+              ? 'pb-[calc(9.25rem+var(--sab))]'
+              : 'pb-[calc(5rem+var(--sab))]'
           }`}
         >
-          <div className="mx-auto w-full max-w-2xl px-5 py-6 md:px-10 md:py-10">
+          <div className="mx-auto w-full max-w-2xl pb-6 pl-[calc(1.75rem+var(--sal))] pr-[calc(1.75rem+var(--sar))] pt-8 md:py-10 md:pl-[calc(2.5rem+var(--sal))] md:pr-[calc(2.5rem+var(--sar))]">
             <Suspense
               fallback={
                 <div className="flex h-64 items-center justify-center text-[13px] text-muted-foreground">
@@ -135,7 +135,7 @@ function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        <nav className="fixed bottom-0 left-0 right-0 z-50 flex items-center border-t border-border/80 bg-background/95 pb-safe pt-1.5 md:hidden">
+        <nav className="fixed bottom-0 left-0 right-0 z-50 flex items-center border-t border-border/80 bg-background/95 pb-safe pl-[calc(0.5rem+var(--sal))] pr-[calc(0.5rem+var(--sar))] pt-1.5 md:hidden">
           {NAV_ITEMS.map(({ path, key, icon: Icon }) => {
             const active = isPathActive(path);
             return (
@@ -157,7 +157,7 @@ function AppLayout({ children }: { children: ReactNode }) {
           <button
             onClick={() => openAdd()}
             aria-label={t('add_record')}
-            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/20 transition-transform duration-120 active:scale-[0.95] md:hidden"
+            className="fixed bottom-[calc(4.75rem+var(--sab))] right-[calc(1.75rem+var(--sar))] z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/20 transition-transform duration-120 active:scale-[0.95] md:hidden"
           >
             <Plus size={24} strokeWidth={1.75} />
           </button>

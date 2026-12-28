@@ -123,7 +123,7 @@ export default {
         "toast-in": "toast-in 200ms cubic-bezier(0.2, 0, 0, 1)",
       },
       padding: {
-        safe: "env(safe-area-inset-bottom)",
+        safe: "var(--sab)",
       },
     },
   },
